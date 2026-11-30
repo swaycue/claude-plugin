@@ -1,0 +1,10 @@
+{
+  "title": "Write a better Instagram bio",
+  "beats": [
+    { "line": "Your bio has about three seconds to tell a stranger why they should follow you. Most bios waste it.", "graphic": { "kind": "number", "values": ["3s", "to earn a follow"] } },
+    { "line": "Start with who you help. Name one kind of person, not everyone on the internet.", "graphic": { "kind": "compare", "values": ["Helping people grow", "Helping bakers sell online"] } },
+    { "line": "Then say what they get. Make it something they could picture by Friday.", "graphic": { "kind": "list", "values": ["Who you help", "What they get", "What to do next"] } },
+    { "line": "End with one action. Two links and three emojis only split their attention.", "graphic": { "kind": "number", "values": ["1", "clear next step"] } }
+  ],
+  "cta": "Comment BIO and I will send you the free one page template today."
+}

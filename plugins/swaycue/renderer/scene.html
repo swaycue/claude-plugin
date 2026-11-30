@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { --coral:#ff6b57; --lime:#c8f560; --navy:#101a3a; --paper:#fbf7ef; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { width:1080px; height:1920px; overflow:hidden; background:var(--navy); color:var(--paper);
+         font-family:Inter, sans-serif; overflow-wrap:anywhere; }
+  .orb { position:absolute; border-radius:50%; }
+  #orbA { width:620px; height:620px; right:-240px; top:-180px; background:var(--coral); }
+  #orbB { width:340px; height:340px; left:-190px; bottom:-150px; background:var(--lime); }
+  #title { position:absolute; left:80px; right:80px; top:170px; font-size:44px; font-weight:600; opacity:.85; }
+  #graphic { position:absolute; left:80px; right:80px; top:420px; height:640px;
+             display:flex; flex-direction:column; justify-content:center; gap:28px; text-align:center; }
+  .big { font-size:300px; font-weight:800; color:var(--lime); line-height:1; }
+  .label { font-size:60px; font-weight:600; }
+  #graphic > * { flex:none; }
+  .card { background:var(--paper); color:var(--navy); border-radius:36px; padding:34px 40px; font-size:56px; font-weight:800; }
+  .card.before { background:transparent; color:var(--paper); border:4px solid var(--coral); text-decoration:line-through; }
+  #caption { position:absolute; left:80px; right:80px; bottom:340px; text-align:center;
+             font-size:64px; font-weight:800; line-height:1.22; }
+  #cover { position:absolute; inset:0; display:none; align-items:center; padding:90px; background:var(--navy);
+           font-size:120px; font-weight:800; line-height:1.08; }
+  #coverText { border-left:24px solid var(--coral); padding-left:48px; min-width:0; }
+</style>
+<div class="orb" id="orbA"></div><div class="orb" id="orbB"></div>
+<div id="title"></div><div id="graphic"></div><div id="caption"></div>
+<div id="cover"><div id="coverText"></div></div>
+<script>
+  let spec, timings, shown;
+  const $ = id => document.getElementById(id);
+  function node(className, textContent) {
+    const el = document.createElement("div"); el.className = className; el.textContent = textContent; return el;
+  }
+  function graphicNodes({ kind, values }) {
+    if (kind === "number") {
+      const big = node("big", values[0]);
+      if (values[0].length > 4) big.style.fontSize = "110px";
+      return [big, ...values.slice(1).map(v => node("label", v))];
+    }
+    return values.map((v, i) => node(kind === "compare" && i === 0 ? "card before" : "card", v));
+  }
+  // Shrink every text size inside the graphic together until the stack fits its box.
+  function fitGraphic(el) {
+    const parts = [...el.children].map(child => [child, parseFloat(getComputedStyle(child).fontSize)]);
+    const height = () => parts.reduce((sum, [child]) => sum + child.offsetHeight, 28 * (parts.length - 1));
+    for (let scale = 0.95; height() > 640 && scale > 0.2; scale -= 0.05) {
+      for (const [child, size] of parts) {
+        child.style.fontSize = size * scale + "px";
+        if (child.classList.contains("card")) child.style.padding = `${34 * scale}px 40px`;
+      }
+    }
+  }
+  function fit(el, maxHeight, size) {
+    el.style.fontSize = size + "px";
+    while (el.scrollHeight > maxHeight && size > 28) el.style.fontSize = --size + "px";
+  }
+  window.load = (nextSpec, nextTimings) => {
+    spec = nextSpec; timings = nextTimings; shown = -1;
+    $("title").textContent = spec.title; $("cover").style.display = "none";
+  };
+  window.seek = seconds => {
+    let i = timings.findIndex(t => seconds < t.end);
+    if (i < 0) i = timings.length - 1;
+    const beat = spec.beats[i];
+    if (i !== shown) {
+      shown = i;
+      $("graphic").replaceChildren(...(beat ? graphicNodes(beat.graphic) : [node("card", "Your turn")]));
+      fitGraphic($("graphic"));
+      $("caption").textContent = beat ? beat.line : spec.cta;
+      fit($("caption"), 420, 64);
+    }
+    const local = Math.max(0, seconds - timings[i].start);
+    const ease = 1 - Math.pow(1 - Math.min(1, local / 0.45), 3);
+    $("graphic").style.transform = `translateY(${(1 - ease) * 90}px) scale(${0.94 + 0.06 * ease})`;
+    $("graphic").style.opacity = ease;
+    $("orbA").style.transform = `translate(${Math.sin(seconds / 2) * 30}px, ${Math.cos(seconds / 3) * 30}px)`;
+    $("orbB").style.transform = `translate(${Math.cos(seconds / 2) * 24}px, ${Math.sin(seconds / 2.5) * 24}px)`;
+  };
+  window.cover = () => {
+    $("cover").style.display = "flex"; $("coverText").textContent = spec.title; fit($("cover"), 1920, 120);
+  };
+</script>

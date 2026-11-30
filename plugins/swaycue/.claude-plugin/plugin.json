@@ -1,0 +1,11 @@
+{
+  "name": "swaycue",
+  "displayName": "SwayCue",
+  "version": "0.1.0",
+  "description": "Run your Instagram brand from Claude: positioning, references, ideas, scripts, video, posts with DM automation and guides, comment replies and results, with everything that goes live released only after you allow it in Claude.",
+  "author": { "name": "SwayCue", "url": "https://swaycue.com" },
+  "homepage": "https://app.swaycue.com/docs/claude",
+  "privacyPolicyUrl": "https://swaycue.com/privacy",
+  "icon": ".claude-plugin/icon.png",
+  "license": "MIT"
+}
