@@ -4,7 +4,7 @@ import { renderGuide } from "./guide.mjs";
 
 const [specPath, outPath] = process.argv.slice(2);
 if (!specPath || !outPath) {
-  console.error("Usage: node guide-cli.mjs <guide.json> <out.html>  (frame paths resolve next to guide.json)");
+  console.error("Usage: node guide-cli.mjs <guide.json> <out.html>  (frame and clip paths resolve next to guide.json)");
   process.exit(2);
 }
 try {

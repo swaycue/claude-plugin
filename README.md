@@ -31,4 +31,4 @@ Claude prepares a post, DM rule, guide or comment reply and shows it to you in t
 - Terms: https://swaycue.com/terms
 - Help: https://app.swaycue.com/docs/claude
 
-Version 0.1.0.
+Version 0.2.0.

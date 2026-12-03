@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 
 const MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+const VIDEO_MIME = { ".mp4": "video/mp4", ".webm": "video/webm" };
 const MAX_IMAGE_BYTES = 3_000_000;
+const MAX_CLIP_BYTES = 4_000_000;
 
 /** Escape every piece of text that reaches the page. */
 export const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -27,6 +29,7 @@ export function parseGuide(input) {
       shots: list(f?.shots).map(s => ({
         code: text(s?.code), setup: text(s?.setup), action: text(s?.action), lines: list(s?.lines).map(text), durationSeconds: s?.durationSeconds,
         frames: list(s?.frames).map(fr => ({ path: fr?.path ? text(fr.path) : undefined, caption: text(fr?.caption) })),
+        clips: list(s?.clips).map(c => ({ path: c?.path ? text(c.path) : undefined, caption: text(c?.caption) })),
       })),
     })),
     sendList: list(g.sendList).map(text),
@@ -46,6 +49,25 @@ async function embed(path, baseDir, warnings) {
   }
 }
 
+/** A reference clip: an mp4 or webm becomes a silent looping video; a gif is shown as an image. */
+async function embedClip(path, baseDir, warnings) {
+  const ext = extname(path).toLowerCase();
+  if (ext === ".gif") {
+    const src = await embed(path, baseDir, warnings);
+    return src ? { kind: "img", src } : null;
+  }
+  try {
+    const mime = VIDEO_MIME[ext];
+    if (!mime) throw new Error("not an mp4, webm or gif");
+    const bytes = await readFile(resolve(baseDir, path));
+    if (bytes.length > MAX_CLIP_BYTES) throw new Error("larger than 4 MB; cut it shorter or smaller first");
+    return { kind: "video", src: `data:${mime};base64,${bytes.toString("base64")}` };
+  } catch (error) {
+    warnings.push(`Clip not embedded (${path}): ${error.message}`);
+    return null;
+  }
+}
+
 const seconds = n => (Number.isFinite(Number(n)) && n !== "" && n != null ? `${Math.round(Number(n))} s` : "");
 
 const CSS = `:root{--bg:#f7f7f5;--card:#fff;--ink:#161616;--mute:#5a5a5a;--line:#dcdcdc;--accent:#a00d25;--ph:#fff1a8;--ph-ink:#4a3b00}
@@ -60,7 +82,8 @@ main{max-width:1020px;margin:0 auto;padding:24px 16px 64px}h1{font-size:28px;mar
 ol.say{margin:0;padding-left:20px}ol.say li{margin:4px 0;font-weight:600}
 mark.ph{background:var(--ph);color:var(--ph-ink);border:1px dashed #b38f00;border-radius:4px;padding:0 4px;font-weight:700}
 .refs{display:flex;gap:8px;flex-wrap:wrap;max-width:420px;justify-content:flex-end;align-content:flex-start}
-figure{margin:0;width:130px}figure img{width:130px;border-radius:8px;display:block;border:1px solid var(--line)}figcaption{font-size:12.5px;color:var(--mute);margin-top:3px;line-height:1.3}
+figure{margin:0;width:130px}figure img,figure video{width:130px;border-radius:8px;display:block;border:1px solid var(--line);background:#000}
+figure.clip{width:180px}figure.clip img,figure.clip video{width:180px}.cliptag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;color:#fff;background:var(--accent);border-radius:4px;padding:0 5px;margin-right:4px}figcaption{font-size:12.5px;color:var(--mute);margin-top:3px;line-height:1.3}
 .noframe{font-size:13px;color:var(--mute);font-style:italic}
 pre{white-space:pre-wrap;background:#111;color:#f0f0f0;padding:14px;border-radius:10px;font-size:13px;margin:6px 0}
 button.copy{font:inherit;font-size:14px;background:var(--ink);color:#fff;border:0;border-radius:8px;padding:6px 14px;cursor:pointer}button.copy:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -73,7 +96,7 @@ function done(){var o=b.textContent;b.textContent="Copied";setTimeout(function()
 function fallback(){var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy");done()}catch(x){b.textContent="Select the text and copy it"}document.body.removeChild(a)}
 if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,fallback)}else fallback()});`;
 
-/** Returns { html, warnings }. Frame paths resolve against baseDir. Makes no network requests. */
+/** Returns { html, warnings }. Frame and clip paths resolve against baseDir. Makes no network requests. */
 export async function renderGuide(input, { baseDir = process.cwd() } = {}) {
   const g = parseGuide(input);
   const warnings = [];
@@ -102,6 +125,13 @@ export async function renderGuide(input, { baseDir = process.cwd() } = {}) {
     out.push(`<section class="fmt" aria-labelledby="fmt${i}"><h2 id="fmt${i}"><span class="tag">F${i + 1}</span>${esc(f.name)}</h2>${meta ? `<p class="meta">${meta}</p>` : ""}${f.intro ? `<p>${esc(f.intro)}</p>` : ""}`);
     for (const s of f.shots) {
       const figures = [];
+      for (const c of s.clips) {
+        const clip = c.path ? await embedClip(c.path, baseDir, warnings) : null;
+        const cap = `<figcaption><span class="cliptag">CLIP</span>${esc(c.caption)}</figcaption>`;
+        if (clip?.kind === "video") figures.push(`<figure class="clip"><video src="${clip.src}" autoplay muted loop playsinline aria-label="${esc(c.caption || "Reference clip")}"></video>${cap}</figure>`);
+        else if (clip) figures.push(`<figure class="clip"><img src="${clip.src}" alt="${esc(c.caption || "Reference clip")}">${cap}</figure>`);
+        else if (c.caption) figures.push(`<figure><p class="noframe">Reference clip not included: ${esc(c.caption)}</p></figure>`);
+      }
       for (const fr of s.frames) {
         const src = fr.path ? await embed(fr.path, baseDir, warnings) : null;
         if (src) figures.push(`<figure><img src="${src}" alt="${esc(fr.caption || "Reference frame")}"><figcaption>${esc(fr.caption)}</figcaption></figure>`);
